@@ -1,0 +1,60 @@
+{
+  "source_commit": "a1d4f56d917ba4563b2dd9e52b06b1ad9638d6ec",
+  "workflow_url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "rmsnorm-reference",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675/job/141278168076",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (release)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675/job/141278168291",
+      "conclusion": "success"
+    },
+    {
+      "name": "cuda-compile",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675/job/141278168292",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (ubsan)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675/job/141278168302",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (asan-ubsan)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675/job/141278168305",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (asan)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675/job/141278168311",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (debug)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241196675/job/141278168512",
+      "conclusion": "success"
+    }
+  ],
+  "cuda_compiled_architectures": [
+    86,
+    89
+  ],
+  "cuda_host_checks": "passed",
+  "hardware_checks_passed": false,
+  "local_debug_ctest_checks": 95,
+  "attention_oracle_tests": 6,
+  "storage_attention_runner_tests": 6,
+  "linux_debug_checks": 95,
+  "linux_asan_ubsan_checks": 96,
+  "cuda_job_log_sha256": "32e8240794b44b4c1f455d398c369e04fd18978da7bdce782112d40a08b02f16",
+  "initial_compile_failure": {
+    "source_commit": "da4290b947c6fced58afcbadd2166b7840f7f365",
+    "job_url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46241049930/job/141277688330",
+    "reason": "Test driver range type could not be deduced; replaced with an explicitly typed constexpr pair array.",
+    "log_sha256": "d3e721661a7f5f9fe2c51cfd42373a91a927ce94266be807636bbec82c71a406"
+  }
+}

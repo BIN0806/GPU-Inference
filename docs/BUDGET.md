@@ -131,3 +131,20 @@ The current published L4, one-core CPU, and 4-GiB memory rates give about $0.18
 for the 720-second allocation before image overhead, credits, and taxes.
 This increment has started no provider resource and incurred no new GPU usage.
 [Modal pricing](https://modal.com/pricing) · [Validation guide](KV_CACHE.md).
+
+## Combined storage and attention preparation — 2026-11-29
+
+The combined runner is published at `a1d4f56` and awaits a separately
+authorized L4 call. It replaces two separate validation sessions with one
+ordered storage-then-attention invocation. No provider resource was started
+for this increment.
+
+Rechecked [Modal's price list](https://modal.com/pricing): L4 is $0.000222/s,
+one physical CPU core is $0.0000131/s, and memory is $0.00000222/GiB/s.
+At one core and 4 GiB, 720 seconds of requested resources is $0.1756656,
+rounded to $0.18. This is an estimate before image build/load overhead,
+resource use above requests, credit, allowances, and applicable taxes; the
+function timeout is not a hard dollar cap. The adapter has zero retries,
+one maximum container, a 600-second runner deadline, and no persistent volume.
+Authorization has been requested for this concrete session. Record actual
+metering and stopped-container evidence only if it is executed.

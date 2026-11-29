@@ -125,6 +125,14 @@ and a 720-second function timeout. Follow [Modal cleanup](MODAL.md) and the
 not establish device correctness. Executed evidence belongs in the
 [engineering log](ENGINEERING_LOG.md).
 
+## Executed compiler and CPU evidence
+
+At `a1d4f56`, local Debug passed 95 checks and all seven Linux CI jobs passed.
+The CUDA targets compiled for sm_86 and sm_89 and ran linked host-only checks.
+The initial test-driver initializer compile error and correction are preserved
+in the engineering log. Device cases and Compute Sanitizer checks remain
+pending. [CI record](validation/0013-linux-ci.json).
+
 ## Limits and next experiment
 
 No timings are claimed here. Contiguous calls upload all K/V; paged calls

@@ -44,6 +44,8 @@ from implemented behavior and measured results.
 - [Native session Linux summary](validation/0009-linux-ci.json): fresh-build host validation and CPU orchestration evidence; no device execution.
 - [Experiment template](templates/EXPERIMENT.md): record hypotheses, configurations, baselines, measurements, and conclusions.
 
+- [Attention compiler/CPU validation](validation/0013-linux-ci.json): all seven Linux jobs, both CUDA architectures, and the retained initial compiler failure; hardware acceptance is pending.
+
 ## Development records
 
 - [Implementation history](COMMIT_HISTORY.md): chunk-by-chunk commits and revision reproduction.

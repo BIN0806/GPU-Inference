@@ -1040,3 +1040,18 @@ Replaced it with an explicitly typed constexpr pair array. The matrix and
 kernel behavior are unchanged. Retained the compiler log locally; the next
 CI run must establish compilation of the corrected test executable and both
 architectures before any device call. [Failed job](https://github.com/BIN0806/GPU-Inference/actions/runs/46241049930/job/141277688330).
+
+### Entry 0019 follow-up — Corrected source passed all seven CI jobs
+
+Run 46241196675 passed at `a1d4f56`. Linux Debug ran 95 CTest checks;
+combined ASan/UBSan ran 96 including its runtime probe. The CUDA job compiled
+both sm_86 and sm_89 and executed the linked storage and attention host-only
+checks. The first run's failed CUDA job remains linked above; its remaining
+jobs were superseded by the corrected revision's run. Saved successful job
+logs locally and the compact [CI record](validation/0013-linux-ci.json) publicly.
+
+Reviewed numerical bounds, reduction participation and shared-buffer reuse,
+page translation, owner destruction order, exception drains, and report
+completeness. Device execution and sanitizer behavior remain unverified for
+storage and attention. One combined L4 session has been requested, with the
+current estimate in [the budget ledger](BUDGET.md). No new GPU call occurred.
