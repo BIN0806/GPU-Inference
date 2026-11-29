@@ -1,0 +1,95 @@
+"""CPU tests of KV evidence parsing and gate order. Records below are synthetic."""
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import check_kv_cache_cuda as runner
+
+
+def rows(mode):
+    data = [runner.HOST.copy()]
+    if mode == "host-only":
+        return data
+    shapes = [(1, 3), (2, 33)]
+    if mode == "full":
+        shapes += [(1, 1), (3, 7), (2, 128), (4, 129)]
+    data += [dict(heads=h, head_dim=d, page_tokens=4, appends=8,
+                  bitwise_equal=True, recovered_pages=8) for h, d in shapes]
+    return data + [dict(status="passed", device_execution=True, cases=len(shapes))]
+
+
+def record(data):
+    return dict(status="exited", returncode=0, stdout="\n".join(map(json.dumps, data)),
+                stderr="", elapsed_seconds=0)
+
+
+class KvEvidence(unittest.TestCase):
+    def test_requires_every_unique_shape_and_lifecycle_result(self):
+        for mode in ("host-only", "smoke", "full"):
+            self.assertTrue(runner.checker_passed(record(rows(mode)), mode))
+        full = rows("full")
+        for bad in (full[:-1], full[:1] + full[2:], full[:2] + full[1:],
+                    rows("smoke"), full[-1:]):
+            self.assertFalse(runner.checker_passed(record(bad), "full"))
+
+    def test_wrong_metrics_and_types_cannot_pass(self):
+        for field, value in (("bitwise_equal", False), ("recovered_pages", 7),
+                             ("appends", 0), ("heads", True), ("head_dim", 3.0),
+                             ("page_tokens", 16)):
+            data = rows("smoke")
+            data[1][field] = value
+            self.assertFalse(runner.checker_passed(record(data), "smoke"))
+        for text in ("null", "[]", "{bad}", '{"host_checks":"passed","device_execution":false,"device_execution":false}'):
+            self.assertFalse(runner.checker_passed(dict(record([]), stdout=text), "host-only"))
+        self.assertFalse(runner.checker_passed(dict(record(rows("smoke")), returncode=1), "smoke"))
+
+    def exercise(self, directory, mode, fail=None):
+        output = Path(directory) / "evidence"
+        def fake(command, limit):
+            values = list(map(str, command))
+            if "-S" in values and fail == "configure":
+                return dict(record([]), returncode=1)
+            if "--build" in values:
+                (output / "build").mkdir()
+                (output / "build/kv_cache_cuda_check").write_bytes(b"fixture binary")
+            if values[0] == "compute-sanitizer" and "--tool" in values:
+                tool = values[values.index("--tool") + 1]
+                if fail != tool:
+                    summary = ("RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)"
+                               if tool == "racecheck" else "ERROR SUMMARY: 0 errors")
+                    Path(values[values.index("--log-file") + 1]).write_text(summary)
+            for selected in ("host-only", "smoke", "full"):
+                if "--" + selected in values:
+                    return record(rows(selected))
+            return record([])
+        with mock.patch.object(runner, "run_command", side_effect=fake), redirect_stdout(io.StringIO()):
+            code = runner.main(["--output", str(output), mode, "--cuda-arch", "89"])
+        return code, json.loads((output / "validation.json").read_text())
+
+    def test_host_only_and_device_runs_have_distinct_evidence(self):
+        for mode in ("--host-only", "--run-gpu"):
+            with tempfile.TemporaryDirectory() as directory:
+                code, report = self.exercise(directory, mode)
+                self.assertEqual(code, 0)
+                self.assertEqual(report["hardware_checks_passed"], mode == "--run-gpu")
+                self.assertEqual("full" in report["commands"], mode == "--run-gpu")
+                self.assertEqual(report["component"], "kv_cache")
+
+    def test_failed_build_or_sanitizer_stops_before_full_suite(self):
+        for gate in ("configure", "memcheck", "racecheck", "synccheck"):
+            with self.subTest(gate=gate), tempfile.TemporaryDirectory() as directory:
+                code, report = self.exercise(directory, "--run-gpu", gate)
+                self.assertEqual(code, 2)
+                self.assertEqual(report["status"], "failed_" + gate)
+                self.assertFalse(report["hardware_checks_passed"])
+                self.assertNotIn("full", report["commands"])
+
+
+if __name__ == "__main__":
+    unittest.main()

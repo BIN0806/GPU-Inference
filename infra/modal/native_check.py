@@ -13,9 +13,14 @@ import modal
 # Preserve the historical control run when no candidate is requested.
 CONTROL_REVISION = "48ed5301e1a9344f6326b6169e936c24add184a0"
 CANDIDATE = os.environ.get("KVLAB_FUSED_REVISION")
+KV_CANDIDATE = os.environ.get("KVLAB_KV_REVISION")
+if CANDIDATE is not None and KV_CANDIDATE is not None:
+    raise ValueError("Select one candidate per session")
+if KV_CANDIDATE is not None and not re.fullmatch(r"[0-9a-f]{40}", KV_CANDIDATE):
+    raise ValueError("KVLAB_KV_REVISION must be a full lowercase Git commit SHA")
 if CANDIDATE is not None and not re.fullmatch(r"[0-9a-f]{40}", CANDIDATE):
     raise ValueError("KVLAB_FUSED_REVISION must be a full lowercase Git commit SHA")
-REVISION = CANDIDATE if CANDIDATE is not None else CONTROL_REVISION
+REVISION = KV_CANDIDATE or CANDIDATE or CONTROL_REVISION
 BASE = "nvidia/cuda@sha256:4b9ed5fa8361736996499f64ecebf25d4ec37ff56e4d11323ccde10aa36e0c43"
 ROOT = Path("/opt/kvlab")
 image = (
@@ -34,11 +39,12 @@ app = modal.App("kvlab-native-validation")
 
 @app.function(image=image, gpu="L4", cpu=1.0, memory=4096, max_containers=1,
               retries=0, timeout=720, scaledown_window=5)
-def validate(paired: bool = False) -> tuple[int, bytes]:
+def validate(paired: bool = False, kv_cache: bool = False) -> tuple[int, bytes]:
     with tempfile.TemporaryDirectory() as directory:
         output = Path(directory) / "session"
+        script = "check_kv_cache_cuda.py" if kv_cache else "check_rmsnorm_cuda.py"
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_rmsnorm_cuda.py"),
+            [sys.executable, str(ROOT / "scripts" / script),
              "--run-gpu", "--cuda-arch", "89", "--max-seconds", "600",
              "--output", str(output)] + (["--implementation", "fused", "--paired-timing"] if paired else []),
             cwd=ROOT, check=False,
@@ -52,12 +58,13 @@ def main(output: str):
     destination = Path(output)
     destination.mkdir(parents=True, exist_ok=False)
     paired = CANDIDATE is not None
-    code, contents = validate.remote(paired)
+    code, contents = validate.remote(paired, KV_CANDIDATE is not None)
     report_file = destination / "validation.json"
     report_file.write_bytes(contents)
     report = json.loads(contents)
     if (code != 0 or report.get("status") != "hardware_verified"
             or report.get("hardware_checks_passed") is not True
+            or (KV_CANDIDATE is not None and report.get("component") != "kv_cache")
             or (paired and (report.get("implementation") != "fused"
                             or report.get("checks", {}).get("paired_timing") is not True))
             or report["commands"]["git"]["stdout"].strip() != REVISION):

@@ -14,14 +14,14 @@ investigate memory utilization, bandwidth, and decode latency.
 
 | Component | Current capabilities |
 |---|---|
-| C++ KV-cache allocator | Fixed-size page management, per-request page tables, reference-counted sharing of immutable prefixes, and memory accounting. Currently manages metadata rather than KV tensor payloads. |
+| C++ KV-cache allocator | Fixed-size page management, per-request page tables, reference-counted sharing of immutable prefixes, and memory accounting. The optional GPU cache uses its page mappings for payload storage. |
+| GPU K/V storage | FP32 arenas, allocator-derived page tables, blocking append and gather, shared full prefixes, and serialized page reuse. |
 | Synthetic CPU workloads | Reproducible request replay and benchmarks for allocation behavior, page utilization, and host-side latency. |
 | Residual + RMSNorm | CPU numerical references, a two-kernel CUDA control, and a fused CUDA implementation with a paired benchmark. Both implementations return the rounded residual and normalized output. |
 | Development tooling | CMake builds, unit and model tests, host sanitizer checks, Linux CI, and GPU environment preflight scripts. The native validation runner can execute on Modal. |
 
 ## What is not implemented yet
 
-- GPU KV-cache storage and allocator-to-device integration.
 - Triton normalization and paged decode-attention kernels.
 - GPU completion-aware memory reclamation and integrated decoding benchmarks.
 

@@ -949,3 +949,32 @@ spills. The row mapping gives the fused first pass less parallel work when
 M is small. A second block size would test this explanation. Kept the control
 callable and advanced the core sequence to KV payload layout and append.
 [Experiment and raw data](experiments/0004-l4-fused-rmsnorm.md) · [Budget](BUDGET.md).
+
+## Entry 0018 — 2026-11-28 — Give the page allocator GPU payloads
+
+Added a checked CPU layout and allocator-derived int32 table snapshots, then
+a separate CUDA owner for FP32 K/V arenas and transfer scratch. The append path
+reserves, checks writable pages, uploads, scatters, synchronizes, and commits.
+The private stream makes completion visible before metadata publication and
+lets a subsequent reset safely recycle pages. The full-prefix sharing API
+continues to retain the original physical page. [Decision](decisions/0012-serialized-kv-storage.md).
+
+The native scenarios compare both the entire physical arenas and gathered
+logical values. This addresses a failure mode where scatter and gather share
+a wrong translation. They check untouched poison, a shuffled [7,2] mapping,
+3→4→5 token growth, two-request isolation, a shared prefix with distinct tails,
+pool exhaustion, and recycling with new generations. FP32 copies need exact
+bits, so the checker uses bitwise comparison.
+
+Linking the runtime to the allocator brings the allocator's compiler options
+into CUDA targets. Scoped C++ warning/instrumentation options to CXX compilation
+and selected the C++ host linker for the new checker. CUDA memory and race
+checks use Compute Sanitizer. The standalone RMSNorm target keeps its own
+build settings.
+
+Local Debug passed 89 CTest checks, including six new layout/table tests
+and four KV runner tests. The existing 15 RMSNorm runner tests passed.
+The Modal CLI loaded the extended adapter. Linux compilation and hardware
+execution of this source remain pending at this implementation commit.
+The component guide records the synchronous API and retained-reservation
+failure behavior. [KV storage guide](KV_CACHE.md).
