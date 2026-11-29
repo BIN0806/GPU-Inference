@@ -24,6 +24,21 @@ def rows(mode):
     return data + [dict(status="passed", device_execution=True, cases=len(shapes))]
 
 
+def attention_rows(mode):
+    data = [dict(runner.HOST, component="attention")]
+    if mode == "host-only":
+        return data
+    for tokens, heads, dim, pattern in sorted(runner.attention_cases(mode)):
+        data.append(dict(tokens=tokens, heads=heads, head_dim=dim, pattern=pattern,
+                         contiguous_max_abs_error=0., paged_max_abs_error=0.,
+                         contiguous_max_lse_error=0., paged_max_lse_error=0.,
+                         storage_unchanged=True))
+    data.append(dict(lifecycle="passed", recovered_pages=12))
+    data.append(dict(status="passed", component="attention", device_execution=True,
+                     cases=len(runner.attention_cases(mode))))
+    return data
+
+
 def record(data):
     return dict(status="exited", returncode=0, stdout="\n".join(map(json.dumps, data)),
                 stderr="", elapsed_seconds=0)
@@ -49,7 +64,26 @@ class KvEvidence(unittest.TestCase):
             self.assertFalse(runner.checker_passed(dict(record([]), stdout=text), "host-only"))
         self.assertFalse(runner.checker_passed(dict(record(rows("smoke")), returncode=1), "smoke"))
 
-    def exercise(self, directory, mode, fail=None):
+    def test_attention_requires_complete_matrix_and_lifecycle(self):
+        self.assertEqual(len(runner.attention_cases("smoke")), 18)
+        self.assertEqual(len(runner.attention_cases("full")), 162)
+        for mode in ("host-only", "smoke", "full"):
+            self.assertTrue(runner.attention_passed(record(attention_rows(mode)), mode))
+        good = attention_rows("smoke")
+        for bad in (good[1:], good[:1] + good[2:], good[:2] + good[1:],
+                    good[:-2] + good[-1:], rows("smoke")):
+            self.assertFalse(runner.attention_passed(record(bad), "smoke"))
+        for index, field, value in ((-1, "cases", 18.0), (-2, "recovered_pages", 12.0)):
+            bad = attention_rows("smoke")
+            bad[index][field] = value
+            self.assertFalse(runner.attention_passed(record(bad), "smoke"))
+        for field, value in (("paged_max_abs_error", float("nan")), ("paged_max_lse_error", -1),
+                             ("storage_unchanged", False), ("tokens", True)):
+            bad = attention_rows("smoke")
+            bad[1][field] = value
+            self.assertFalse(runner.attention_passed(record(bad), "smoke"))
+
+    def exercise(self, directory, mode, fail=None, attention=False):
         output = Path(directory) / "evidence"
         def fake(command, limit):
             values = list(map(str, command))
@@ -58,6 +92,8 @@ class KvEvidence(unittest.TestCase):
             if "--build" in values:
                 (output / "build").mkdir()
                 (output / "build/kv_cache_cuda_check").write_bytes(b"fixture binary")
+                if attention:
+                    (output / "build/attention_cuda_check").write_bytes(b"attention fixture binary")
             if values[0] == "compute-sanitizer" and "--tool" in values:
                 tool = values[values.index("--tool") + 1]
                 if fail != tool:
@@ -66,10 +102,13 @@ class KvEvidence(unittest.TestCase):
                     Path(values[values.index("--log-file") + 1]).write_text(summary)
             for selected in ("host-only", "smoke", "full"):
                 if "--" + selected in values:
+                    if any(Path(v).name == "attention_cuda_check" for v in values):
+                        data = attention_rows(selected)
+                        return record(data[-1:] if fail == "attention_full" and selected == "full" else data)
                     return record(rows(selected))
             return record([])
         with mock.patch.object(runner, "run_command", side_effect=fake), redirect_stdout(io.StringIO()):
-            code = runner.main(["--output", str(output), mode, "--cuda-arch", "89"])
+            code = runner.main(["--output", str(output), mode, "--cuda-arch", "89"] + (["--attention"] if attention else []))
         return code, json.loads((output / "validation.json").read_text())
 
     def test_host_only_and_device_runs_have_distinct_evidence(self):
@@ -80,6 +119,21 @@ class KvEvidence(unittest.TestCase):
                 self.assertEqual(report["hardware_checks_passed"], mode == "--run-gpu")
                 self.assertEqual("full" in report["commands"], mode == "--run-gpu")
                 self.assertEqual(report["component"], "kv_cache")
+
+    def test_attention_runs_only_after_storage_and_needs_its_own_gates(self):
+        for fail in (None, "memcheck", "attention_full"):
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as directory:
+                code, report = self.exercise(directory, "--run-gpu", fail, attention=True)
+                self.assertEqual(report["component"], "kv_cache_attention")
+                self.assertEqual(code == 0, fail is None)
+                if fail == "memcheck":
+                    self.assertNotIn("attention_host", report["commands"])
+                elif fail == "attention_full":
+                    self.assertEqual(report["status"], "failed_attention_full")
+                else:
+                    self.assertTrue(report["checks"]["attention_binary_unchanged"])
+                    self.assertTrue(report["checks"]["attention_synccheck"])
+                    self.assertTrue(report["hardware_checks_passed"])
 
     def test_failed_build_or_sanitizer_stops_before_full_suite(self):
         for gate in ("configure", "memcheck", "racecheck", "synccheck"):

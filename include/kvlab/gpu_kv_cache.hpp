@@ -32,6 +32,7 @@ class GpuKvCache {
   KvValues snapshot();
 
  private:
+  friend class GpuAttention;  // Shares this owner's private stream and bounded K/V scratch.
   void ensure_device() const;
   void check(cudaError_t status);
   void cleanup() noexcept;

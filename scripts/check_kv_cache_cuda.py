@@ -1,7 +1,8 @@
-"""Build and verify serialized KV storage on an existing CUDA host."""
+"""Build and verify serialized KV storage and optional attention on an existing CUDA host."""
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -16,6 +17,9 @@ SOURCES = (
     "src/allocator/kv_layout.cpp", "src/runtime/gpu_kv_cache.cu", "tests/cuda/kv_cache_cuda_check.cu",
     "include/kvlab/page_pool.hpp", "include/kvlab/page_lease.hpp", "include/kvlab/request_state.hpp",
     "src/allocator/page_pool.cpp", "src/allocator/page_lease.cpp", "src/allocator/request_state.cpp",
+    "include/kvlab/attention_reference.hpp", "include/kvlab/gpu_attention.hpp",
+    "src/reference/attention_reference.cpp", "src/kernels/attention_reference.cu",
+    "tests/cuda/attention_cuda_check.cu",
     "scripts/check_kv_cache_cuda.py", "scripts/check_rmsnorm_cuda.py", "scripts/gpu_preflight.py",
 )
 
@@ -50,12 +54,55 @@ def checker_passed(record, mode):
         return False
 
 
+def attention_cases(mode):
+    shapes = [(s, 1, 3) for s in (1, 3, 4, 5, 9)] + [(5, 2, 33)]
+    if mode == "full":
+        shapes = [(s, h, d) for h, d in ((1, 1), (1, 3), (2, 33), (3, 129), (1, 256), (32, 3))
+                  for s in (1, 3, 4, 5, 9, 127, 128, 129, 4096)]
+    return {(s, h, d, p) for s, h, d in shapes for p in ("varying", "equal", "sharp")}
+
+
+def attention_passed(record, mode):
+    if not exited_ok(record):
+        return False
+    try:
+        lines = [json.loads(line, object_pairs_hook=unique_object, parse_constant=reject_constant)
+                 for line in record["stdout"].splitlines()]
+        if not lines or lines[0] != dict(HOST, component="attention") or lines[0]["device_execution"] is not False:
+            return False
+        if mode == "host-only":
+            return len(lines) == 1
+        expected = attention_cases(mode)
+        if (lines[-1] != dict(status="passed", component="attention", device_execution=True, cases=len(expected))
+                or lines[-1]["device_execution"] is not True
+                or type(lines[-1]["cases"]) is not int
+                or lines[-2] != dict(lifecycle="passed", recovered_pages=12)
+                or type(lines[-2]["recovered_pages"]) is not int):
+            return False
+        for row in lines[1:-2]:
+            if any(type(row[k]) is not int for k in ("tokens", "heads", "head_dim")):
+                return False
+            key = (row["tokens"], row["heads"], row["head_dim"], row["pattern"])
+            if key not in expected or row["storage_unchanged"] is not True:
+                return False
+            for field in ("contiguous_max_abs_error", "paged_max_abs_error",
+                          "contiguous_max_lse_error", "paged_max_lse_error"):
+                value = row[field]
+                if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                    return False
+            expected.remove(key)
+        return not expected
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--host-only", action="store_true")
     mode.add_argument("--run-gpu", action="store_true")
+    parser.add_argument("--attention", action="store_true", help="validate attention after the storage gates")
     parser.add_argument("--cuda-arch", required=True)
     parser.add_argument("--cuda-compiler", type=Path)
     parser.add_argument("--max-seconds", type=int, default=600)
@@ -72,7 +119,7 @@ def main(argv=None):
     build = output / "build"
     target = output / "validation.json"
     deadline = time.monotonic() + args.max_seconds
-    report = dict(schema_version=1, component="kv_cache", hardware_checks_passed=False,
+    report = dict(schema_version=1, component="kv_cache_attention" if args.attention else "kv_cache", hardware_checks_passed=False,
                   mode="gpu" if args.run_gpu else "host-only", status="running",
                   started_utc=datetime.now(timezone.utc).isoformat(), cuda_arch=args.cuda_arch,
                   max_seconds=args.max_seconds, commands={}, checks={},
@@ -121,27 +168,35 @@ def main(argv=None):
         if args.cuda_compiler:
             configure.append("-DCMAKE_CUDA_COMPILER=" + str(args.cuda_compiler))
         require("configure", exited_ok(run("configure", configure, 120)))
+        components = [("", "kv_cache_cuda_check", checker_passed)]
+        if args.attention:
+            components.append(("attention_", "attention_cuda_check", attention_passed))
+        targets = [name for _, name, _ in components]
         require("build", exited_ok(run("build", ["cmake", "--build", build, "--target",
-                                               "kv_cache_cuda_check", "--parallel", "2"], 180)))
-        binary = build / "kv_cache_cuda_check"
-        report["binary_sha256"] = sha256(binary)
-        require("host", checker_passed(run("host", [binary, "--host-only"]), "host-only"))
+                                               *targets, "--parallel", "2"], 180)))
         if args.run_gpu:
             run("gpu_inventory", ["nvidia-smi", "--query-gpu=name,driver_version,memory.total,compute_cap",
                                   "--format=csv,noheader"])
             run("sanitizer_version", ["compute-sanitizer", "--version"])
-            require("smoke", checker_passed(run("smoke", [binary, "--smoke"], 60), "smoke"))
-            for tool in ("memcheck", "racecheck", "synccheck"):
-                log = output / (tool + ".log")
-                record = run(tool, ["compute-sanitizer", "--tool", tool, "--error-exitcode", "99",
-                                   "--print-level", "info", "--log-file", str(log).replace("%", "%%"),
-                                   binary, "--smoke"], 120)
-                text = log.read_text() if log.is_file() else ""
-                record["sanitizer_log"] = text
-                require(tool, checker_passed(record, "smoke") and sanitizer_clean(text, tool))
-            require("full", checker_passed(run("full", [binary, "--full"], 120), "full"))
+        for prefix, target_name, passed in components:
+            binary = build / target_name
+            report[prefix + "binary_sha256"] = sha256(binary)
+            require(prefix + "host", passed(run(prefix + "host", [binary, "--host-only"]), "host-only"))
+            if args.run_gpu:
+                require(prefix + "smoke", passed(run(prefix + "smoke", [binary, "--smoke"], 60), "smoke"))
+                for tool in ("memcheck", "racecheck", "synccheck"):
+                    name = prefix + tool
+                    log = output / (name + ".log")
+                    record = run(name, ["compute-sanitizer", "--tool", tool, "--error-exitcode", "99",
+                                       "--print-level", "info", "--log-file", str(log).replace("%", "%%"),
+                                       binary, "--smoke"], 120)
+                    text = log.read_text() if log.is_file() else ""
+                    record["sanitizer_log"] = text
+                    require(name, passed(record, "smoke") and sanitizer_clean(text, tool))
+                require(prefix + "full", passed(run(prefix + "full", [binary, "--full"], 120), "full"))
         require("sources_unchanged", report["source_sha256"] == {n: sha256(root / n) for n in SOURCES})
-        require("binary_unchanged", report["binary_sha256"] == sha256(binary))
+        for prefix, target_name, _ in components:
+            require(prefix + "binary_unchanged", report[prefix + "binary_sha256"] == sha256(build / target_name))
         report["hardware_checks_passed"] = args.run_gpu
         report["status"] = "hardware_verified" if args.run_gpu else "host_verified"
         return 0

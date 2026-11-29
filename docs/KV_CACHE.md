@@ -102,7 +102,8 @@ requests, checks shared prefixes, forces pool exhaustion, recycles IDs with
 new generations, and returns every page at teardown. The native checks use
 bitwise equality. They exercise lengths 0, 1, 3, 4, and 5 with reserved
 capacity up to 8 tokens. CPU layout tests cover product overflow and invalid
-coordinates. FP16 storage and attention computation follow in later increments.
+coordinates. FP16 storage remains future work. The [attention reference](ATTENTION.md) consumes
+this storage and extends the validation runner with `--attention`.
 
 For an authorized Modal session, publish the intended revision and run:
 

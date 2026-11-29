@@ -992,3 +992,41 @@ for a new L4 invocation is pending. This chunk has incurred no new GPU charges.
 The local article traces the layout, publication boundary, physical snapshot
 oracle, sharing, exhaustion, and recycling. The next reference-attention
 increment depends on successful hardware validation of this storage path.
+
+## Entry 0019 — 2026-11-29 — Make paged attention independently checkable
+
+Added a dense FP64 CPU equation and matching contiguous/paged three-stage
+FP32 CUDA paths. Both return output and log-sum-exp. Paged reads consume the
+allocator's table directly. A borrowed cache stream and persistent scratch
+preserve the blocking completion guarantee. The cache must outlive its
+attention consumer. [Decision](decisions/0013-attention-reference.md).
+
+The reference exposes score, softmax, and weighted-value work separately.
+This spends scratch memory and kernel launches to isolate numerical and
+addressing errors. No timing or speedup is claimed. Review of shared-memory
+reuse identified the need for a barrier after every lane reads the maximum
+and before lane zero can overwrite the reduction buffer. The implementation
+includes that barrier; device racecheck remains an execution gate, not a
+claimed result of this source review.
+
+Six CPU tests cover hand-computed outputs, scaling, head isolation, equal
+scores, large scores, common shifts, and invalid inputs. The native checker
+adds 18 smoke and 162 full cases, including nonidentity page tables, long
+contexts, odd widths, LSE comparisons, and bitwise arena preservation.
+A lifecycle case verifies full-prefix sharing, divergent tails, mixed
+lengths, reuse with a new generation, rejection followed by valid use, and
+complete reclamation. [Component guide](ATTENTION.md).
+
+Extended the storage runner and Modal adapter to select a combined session.
+Storage's full correctness and sanitizer gates precede attention. Evidence
+parsing requires complete unique matrices and lifecycle records, retains
+both binary hashes, and fails closed on malformed or missing results.
+Six Python runner tests, including synthetic failure-path fixtures, passed.
+Those fixtures do not constitute GPU evidence.
+
+Local macOS Debug passed 95 CTest checks. CUDA compiler/host CI is pending
+at this implementation commit. No new GPU invocation was made and no new
+infrastructure charge was incurred. The next acceptance step is the bounded
+combined hardware gate; a fused decoder should use this reference only after
+that gate passes. The local-only article records the math, mapping, ownership,
+review findings, reproduction commands, and remaining evidence gaps.

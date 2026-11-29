@@ -59,11 +59,22 @@ add_library(kvlab_allocator STATIC src/allocator/page_pool.cpp src/allocator/pag
 target_include_directories(kvlab_allocator PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(kvlab_allocator PUBLIC kvlab_options)
 
+add_library(kvlab_attention_reference STATIC src/reference/attention_reference.cpp)
+target_link_libraries(kvlab_attention_reference PUBLIC kvlab_allocator)
+
 if(KVLAB_ENABLE_CUDA)
   add_library(kvlab_gpu_cache STATIC src/runtime/gpu_kv_cache.cu)
   target_link_libraries(kvlab_gpu_cache PUBLIC kvlab_allocator CUDA::cudart)
   set_target_properties(kvlab_gpu_cache PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON CUDA_RUNTIME_LIBRARY Shared)
   target_compile_options(kvlab_gpu_cache PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-Xptxas=-v>")
+  add_library(kvlab_gpu_attention STATIC src/kernels/attention_reference.cu)
+  target_link_libraries(kvlab_gpu_attention PUBLIC kvlab_gpu_cache kvlab_attention_reference)
+  set_target_properties(kvlab_gpu_attention PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON CUDA_RUNTIME_LIBRARY Shared)
+  target_compile_options(kvlab_gpu_attention PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;--fmad=false;--ftz=false;-Xptxas=-v>")
+  add_executable(attention_cuda_check tests/cuda/attention_cuda_check.cu)
+  target_link_libraries(attention_cuda_check PRIVATE kvlab_gpu_attention)
+  set_target_properties(attention_cuda_check PROPERTIES LINKER_LANGUAGE CXX CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON
+    CUDA_RUNTIME_LIBRARY Shared BUILD_RPATH "$<TARGET_FILE_DIR:CUDA::cudart>")
   add_executable(kv_cache_cuda_check tests/cuda/kv_cache_cuda_check.cu)
   target_link_libraries(kv_cache_cuda_check PRIVATE kvlab_gpu_cache)
   set_target_properties(kv_cache_cuda_check PROPERTIES LINKER_LANGUAGE CXX CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON
@@ -112,6 +123,9 @@ if(BUILD_TESTING)
   target_link_libraries(rmsnorm_contract_test PRIVATE kvlab_options GTest::gtest_main)
   target_include_directories(rmsnorm_contract_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
   gtest_discover_tests(rmsnorm_contract_test DISCOVERY_MODE PRE_TEST)
+  add_executable(attention_reference_test tests/attention_reference_test.cpp)
+  target_link_libraries(attention_reference_test PRIVATE kvlab_attention_reference GTest::gtest_main)
+  gtest_discover_tests(attention_reference_test DISCOVERY_MODE PRE_TEST)
   # Test tooling is required so an absent interpreter cannot silently remove checks.
   find_package(Python3 3.9 COMPONENTS Interpreter REQUIRED)
   add_test(NAME BenchmarkOutputContract COMMAND "${Python3_EXECUTABLE}"

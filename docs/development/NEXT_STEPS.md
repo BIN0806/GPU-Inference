@@ -16,30 +16,26 @@ linked host checks passed for sm_86 and sm_89. Device execution is the remaining
 acceptance check before using the storage path for attention.
 [Cache contract](../KV_CACHE.md).
 
-## Next implementation chunk
+## Attention reference implementation and next gate
 
-Build a transparent single-layer attention reference on top of committed K/V.
-Start with matching query and KV head counts, one query token per request,
-FP32 data, and the same serialized completion boundary.
+Chunk 13 implements the independent FP64 oracle and three-stage FP32 CUDA
+attention over contiguous or paged K/V. Calls complete serially; mixed request
+lengths use consecutive calls. The native matrix checks output and LSE, page
+and reduction boundaries, shared prefixes, and generation-changing reuse.
+[Attention contract](../ATTENTION.md).
 
-1. Write an independent CPU FP64 reference for
-   `softmax(qKᵀ / sqrt(D)) V`. Use tiny hand-computed rows, equal scores,
-   and logits that require subtracting the maximum before exponentiation.
-2. Implement the contiguous GPU calculation with explicit score, reduction,
-   softmax, and weighted-value stages. Keep the output and scratch shapes
-   visible.
-3. Read K/V directly through the allocator table while preserving the same
-   calculation. Compare both GPU outputs to the CPU reference with identical
-   input values.
-4. Test context lengths 1, P−1, P, P+1, and 2P+1, mixed request lengths,
-   shuffled pages, and shared prefixes. Query length one sees every valid
-   key in the context. Require writes and table publication to complete before
-   attention can consume the request.
+The next hardware step is one bounded combined storage-and-attention session.
+It completes all storage gates before any attention device work. Local CPU
+and compiler evidence must remain distinct from device correctness. The prior
+GPU approval covered the completed normalization run; a new call needs its
+own bounded spending approval.
 
-This reference is the comparison for a later fused online-softmax decoder.
-A small-model integration will need an additional correctness and budget
-decision. The separate RMSNorm follow-up can investigate the width-4096
-mapping regression using the retained paired harness.
+Once this reference passes on hardware, the next implementation increment can
+add a fused online-softmax decoder for one fixed dimension and preserve this
+reference. Validate running-max rescaling before attempting a timing sweep.
+Then add resident-input timing, followed by event retirement and workload
+replay. If hardware fails, minimize the failing reference case first.
+The RMSNorm width-4096 regression remains a separate optional investigation.
 [Attention roadmap](../../ROADMAP.md#phase-3--paged-attention-decoding).
 
 ## Milestones and evidence
