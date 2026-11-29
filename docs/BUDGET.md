@@ -122,3 +122,12 @@ on a different schedule. Do not add the app cost to the workspace amount.
 The itemized report and lifecycle receipts are held with the local validation
 report. [Modal pricing](https://modal.com/pricing) ·
 [Native experiment](experiments/0004-l4-fused-rmsnorm.md).
+
+## KV storage preparation — 2026-11-28
+
+Local implementation, CPU tests, and seven public-repository Linux CI jobs
+completed. A one-L4 native validation call is prepared and awaits authorization.
+The current published L4, one-core CPU, and 4-GiB memory rates give about $0.18
+for the 720-second allocation before image overhead, credits, and taxes.
+This increment has started no provider resource and incurred no new GPU usage.
+[Modal pricing](https://modal.com/pricing) · [Validation guide](KV_CACHE.md).

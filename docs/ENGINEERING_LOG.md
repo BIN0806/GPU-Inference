@@ -978,3 +978,17 @@ The Modal CLI loaded the extended adapter. Linux compilation and hardware
 execution of this source remain pending at this implementation commit.
 The component guide records the synchronous API and retained-reservation
 failure behavior. [KV storage guide](KV_CACHE.md).
+
+### Entry 0018 follow-up — CPU and CUDA compiler gates passed
+
+All seven jobs in run 46210122380 passed for source `fc12040`.
+Linux Debug ran 89 checks and combined ASan/UBSan ran 90, including its
+instrumentation/runtime probe. The CUDA job compiled both target architectures
+and ran the linked host-only cases. Saved the exact job logs locally and the
+compact [CI summary](validation/0012-linux-ci.json) publicly.
+
+The GPU validation command is prepared with a published source SHA. Approval
+for a new L4 invocation is pending. This chunk has incurred no new GPU charges.
+The local article traces the layout, publication boundary, physical snapshot
+oracle, sharing, exhaustion, and recycling. The next reference-attention
+increment depends on successful hardware validation of this storage path.

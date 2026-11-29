@@ -6,32 +6,41 @@ L4, warm FP16 fusion won at widths 128 and 1024 and lost at 4096. The experiment
 records both timing boundaries and retains the two-kernel control.
 [Allocator code map](README.md) · [Native comparison](../experiments/0004-l4-fused-rmsnorm.md).
 
+## KV storage implementation
+
+Chunk 12 adds FP32 arenas, checked page-table export, blocking append, logical
+gather, and complete physical snapshots. The native scenarios exercise shared
+prefixes, exhaustion and generation-changing reuse with real allocator handles.
+The new layout and orchestration tests passed locally. CUDA compilation and
+linked host checks passed for sm_86 and sm_89. Device execution is the remaining
+acceptance check before using the storage path for attention.
+[Cache contract](../KV_CACHE.md).
+
 ## Next implementation chunk
 
-Give allocator pages actual K/V payloads. Start with a CPU address oracle.
-Use one layer, one page size, matching query/KV head counts, and one serialized
-stream for the first GPU test.
+Build a transparent single-layer attention reference on top of committed K/V.
+Start with matching query and KV head counts, one query token per request,
+FP32 data, and the same serialized completion boundary.
 
-1. Spell out a single contiguous arena layout per K or V tensor, e.g.
-   `[physical_page, token_in_page, kv_head, channel]`. Check products in
-   wide arithmetic before allocating. For P=4 and table [7,2], token 5 must
-   land on physical page 2, slot 1.
-2. Drive page allocation and table changes through the existing request API.
-   Build independent expected K/V values keyed by logical token, head, and
-   channel. Poison unused physical slots and deliberately shuffle page IDs.
-3. Allocate arenas once. Stage request lengths and page-table IDs, append
-   on the same stream, and copy gathered values back for comparison. Keep
-   table storage and pages alive until the stream completes.
-4. Exercise lengths P−1, P, and P+1. The append reaching P fills the existing
-   page. The following append needs another page. Check every valid element,
-   the unused tail, and a second request with different physical mappings.
+1. Write an independent CPU FP64 reference for
+   `softmax(qKᵀ / sqrt(D)) V`. Use tiny hand-computed rows, equal scores,
+   and logits that require subtracting the maximum before exponentiation.
+2. Implement the contiguous GPU calculation with explicit score, reduction,
+   softmax, and weighted-value stages. Keep the output and scratch shapes
+   visible.
+3. Read K/V directly through the allocator table while preserving the same
+   calculation. Compare both GPU outputs to the CPU reference with identical
+   input values.
+4. Test context lengths 1, P−1, P, P+1, and 2P+1, mixed request lengths,
+   shuffled pages, and shared prefixes. Query length one sees every valid
+   key in the context. Require writes and table publication to complete before
+   attention can consume the request.
 
-Close this increment when the CPU oracle and GPU append agree across that
-boundary, including after a page has been released and safely reused in the
-serialized driver. Then connect the contiguous attention reference and
-single-layer paged decoder. A separate RMSNorm follow-up can investigate the
-width-4096 regression with one controlled mapping change.
-[Paging roadmap](../../ROADMAP.md#phase-3--paged-attention-decoding).
+This reference is the comparison for a later fused online-softmax decoder.
+A small-model integration will need an additional correctness and budget
+decision. The separate RMSNorm follow-up can investigate the width-4096
+mapping regression using the retained paired harness.
+[Attention roadmap](../../ROADMAP.md#phase-3--paged-attention-decoding).
 
 ## Milestones and evidence
 

@@ -51,6 +51,16 @@ and [multi-request model](../../tests/request_model_test.cpp) alongside the
 implementation. Current test counts, sanitizer behavior, CI runs, and platform
 limitations belong in [the validation record](../VALIDATION.md).
 
+## GPU KV storage
+
+The [cache guide](../KV_CACHE.md) defines the FP32 layout, serialized API and
+failure behavior. [KvLayout](../../include/kvlab/kv_layout.hpp) checks sizes
+and translates CPU coordinates. [GpuKvCache](../../include/kvlab/gpu_kv_cache.hpp)
+owns persistent arenas and stages one request at a time. Read the
+[CUDA implementation](../../src/runtime/gpu_kv_cache.cu) beside the
+[native scenarios](../../tests/cuda/kv_cache_cuda_check.cu) to follow append,
+prefix sharing, and page reuse.
+
 ## Numerical reference code
 
 - [Independent oracle](../../python/kvlab/oracle.py): explicit storage rounding and a tensor-independent high-precision normalization calculation.

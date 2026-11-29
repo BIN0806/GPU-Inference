@@ -124,3 +124,12 @@ returned SHA. [Modal setup and cleanup](MODAL.md).
 | [CPU tests](../tests/kv_layout_test.cpp) | Physical enumeration, overflow, invalid coordinates, real shuffled tables |
 | [Native scenarios](../tests/cuda/kv_cache_cuda_check.cu) | Entire-arena oracle, logical gather, sharing, exhaustion and reuse |
 | [Validation runner](../scripts/check_kv_cache_cuda.py) | Fresh build, case completeness, sanitizers and retained evidence |
+
+## Executed validation
+
+At source `fc12040`, local Debug passed 89 CTest checks. All seven Linux
+jobs passed, including Debug/Release, three sanitizer configurations, the
+existing Python reference, and CUDA compilation plus host-only checks.
+The new native target compiled for sm_86 and sm_89 with the pinned CUDA
+12.8.1 redistributables. GPU case execution and device sanitizer results
+remain pending. [CI evidence](validation/0012-linux-ci.json).

@@ -81,3 +81,20 @@ KVLAB_FUSED_REVISION="$(git rev-parse HEAD)" modal run infra/modal/native_check.
 The adapter verifies the returned revision and paired timing gate. Leaving
 the variable unset reproduces the original control session. Both modes use
 the same one-L4 allocation and deadlines. [Timing boundaries](CUDA_VALIDATION.md#fused-comparison).
+
+## Validate GPU KV storage
+
+The same adapter runs the serialized cache scenarios when
+`KVLAB_KV_REVISION` contains a full published commit SHA. The selected source
+must contain `scripts/check_kv_cache_cuda.py`.
+
+```sh
+KVLAB_KV_REVISION="$(git rev-parse HEAD)" modal run infra/modal/native_check.py::main \
+  --output artifacts/modal-kv-001
+```
+
+Choose one candidate variable per invocation. The cache checker builds its own
+target and runs complete physical/logical checks with three sanitizer smoke
+passes. Its report uses `component=kv_cache`. It uses the same bounded
+one-L4 function and cleanup procedure as the native normalization runs.
+[Cache contract and case sequence](KV_CACHE.md).
