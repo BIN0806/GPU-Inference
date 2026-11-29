@@ -1030,3 +1030,13 @@ infrastructure charge was incurred. The next acceptance step is the bounded
 combined hardware gate; a fused decoder should use this reference only after
 that gate passes. The local-only article records the math, mapping, ownership,
 review findings, reproduction commands, and remaining evidence gaps.
+
+### Entry 0019 follow-up — Correct the native test matrix declaration
+
+The first CUDA CI job for `da4290b` compiled all three attention kernels for
+sm_86, then rejected the test driver's range initializer: one typed pair
+followed by untyped braced pairs did not supply a deducible range type.
+Replaced it with an explicitly typed constexpr pair array. The matrix and
+kernel behavior are unchanged. Retained the compiler log locally; the next
+CI run must establish compilation of the corrected test executable and both
+architectures before any device call. [Failed job](https://github.com/BIN0806/GPU-Inference/actions/runs/46241049930/job/141277688330).

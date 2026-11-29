@@ -178,7 +178,8 @@ int main(int argc, char** argv) {
       for (auto tokens : {1, 3, 4, 5, 9}) emit(tokens, 1, 3);
       emit(5, 2, 33);
     } else {
-      for (const auto shape : {std::pair<int, int>{1, 1}, {1, 3}, {2, 33}, {3, 129}, {1, 256}, {32, 3}})
+      constexpr std::pair<int, int> shapes[] = {{1, 1}, {1, 3}, {2, 33}, {3, 129}, {1, 256}, {32, 3}};
+      for (const auto& shape : shapes)
         for (auto tokens : {1, 3, 4, 5, 9, 127, 128, 129, 4096})
           emit(tokens, shape.first, shape.second);
     }
