@@ -12,11 +12,11 @@ Chunk 12 adds FP32 arenas, checked page-table export, blocking append, logical
 gather, and complete physical snapshots. The native scenarios exercise shared
 prefixes, exhaustion and generation-changing reuse with real allocator handles.
 The new layout and orchestration tests passed locally. CUDA compilation and
-linked host checks passed for sm_86 and sm_89. Device execution is the remaining
-acceptance check before using the storage path for attention.
+linked host checks passed for sm_86 and sm_89. The December 1 combined L4
+run passed the storage numerical/lifecycle and all three sanitizer gates.
 [Cache contract](../KV_CACHE.md).
 
-## Attention reference implementation and next gate
+## Attention reference implementation
 
 Chunk 13 implements the independent FP64 oracle and three-stage FP32 CUDA
 attention over contiguous or paged K/V. Calls complete serially; mixed request
@@ -24,15 +24,16 @@ lengths use consecutive calls. The native matrix checks output and LSE, page
 and reduction boundaries, shared prefixes, and generation-changing reuse.
 [Attention contract](../ATTENTION.md).
 
-## Online-softmax implementation and next gate
+## Online-softmax implementation
 
 Chunk 14 adds an explicit D=32 fused decoder using 16-token tiles. It retains
 the reference, completion rules, and numerical bounds. The combined hardware
 runner validates storage first, then the reference, then the online variant.
-This session closes the pending dependency checks before establishing the
-candidate as a trusted baseline. [Online contract](../ONLINE_ATTENTION.md).
+The December 1 L4 session passed all three components and their sanitizer
+gates, closing the pending dependency checks.
+[Hardware evidence](../validation/0014-modal-l4.json). [Online contract](../ONLINE_ATTENTION.md).
 
-Once the combined gate passes, the next implementation chunk is a paired
+The next implementation chunk is a paired
 resident-input attention benchmark. Separate kernel execution from host
 allocation, metadata/query upload, output copies, and completion. Alternate
 sample order and retain negative results. Only then use evidence to choose

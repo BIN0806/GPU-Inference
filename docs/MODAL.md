@@ -98,3 +98,19 @@ target and runs complete physical/logical checks with three sanitizer smoke
 passes. Its report uses `component=kv_cache`. It uses the same bounded
 one-L4 function and cleanup procedure as the native normalization runs.
 [Cache contract and case sequence](KV_CACHE.md).
+
+## Validate reference and online attention
+
+Select `KVLAB_ONLINE_REVISION` with a full published SHA to run storage,
+reference attention, then online D=32 attention in one bounded call. Set no
+other candidate variable. This mode passed on L4 on December 1, 2026.
+
+```sh
+KVLAB_ONLINE_REVISION="$(git rev-parse HEAD)" \
+  modal run infra/modal/native_check.py::main --output artifacts/modal-online-001
+```
+
+Use a fresh output path. This is correctness and sanitizer validation; it
+does not time attention kernels. The [online guide](ONLINE_ATTENTION.md)
+defines the matrix and [hardware summary](validation/0014-modal-l4.json)
+binds the first successful run to its source, device, and exported cases.

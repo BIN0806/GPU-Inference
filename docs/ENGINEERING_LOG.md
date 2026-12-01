@@ -1090,3 +1090,41 @@ with the existing 600-second runner/720-second function limits and zero
 application-error retries. Hardware acceptance remains mandatory before
 using either attention path as a trusted performance baseline. Keep the
 local article and evidence separate from the public repository.
+
+### Entry 0020 follow-up — Compiler and host validation passed
+
+All seven Linux jobs passed for `f3bd663` in run 46606491287. Combined
+ASan/UBSan ran 98 checks including its runtime probe. CUDA compiled sm_86
+and sm_89 and executed linked storage, reference, and online host checks.
+The online kernel used 34 registers/thread, 128 bytes static shared memory,
+and no spill loads/stores in both compiler targets. These are compiler
+resource reports, not performance results. [CI record](validation/0014-linux-ci.json).
+
+### Entry 0020 follow-up — Storage, reference, and fused attention passed on L4
+
+One Modal call validated clean source `f3bd663` on an NVIDIA L4, driver
+620.70.06, CUDA 12.8.93, and Compute Sanitizer 2025.1. Storage passed 2
+smoke/6 full cases, reference attention passed 18/162, and online attention
+passed 32/168. Every component passed memcheck, racecheck, and synccheck:
+nine sanitizer invocations with clean summaries. All lifecycle checks passed.
+This closes the device acceptance gaps from chunks 12 and 13 on this source.
+[Hardware summary](validation/0014-modal-l4.json) · [Full case records](validation/0014-native-cases.jsonl).
+
+The online full matrix's maximum absolute output error was 2.6827598934e-5;
+maximum LSE error was 2.4784111702e-5. Every coordinate passed the existing
+absolute-plus-relative threshold. Rechecked all matrix identities, sanitizer
+logs, source hashes, shared attention binary hashes, and clean Git revision
+on export. These correctness results do not establish a speedup or Nsight
+counter access.
+
+Modal spent about 525.49 seconds waiting for capacity before the single call
+ran for 25.09 seconds including the native build and all checks. The app then
+stopped; container inspection returned an empty list. No persistent volume
+was used. The itemized app report showed $0.00729623 gross usage; the workspace
+snapshot showed $0.01 metered and $0.00 billed. Those reports are distinct
+accounting views and are not added together. [Receipt](BUDGET.md).
+
+Updated the local-only Parts 12 and 13 with their first hardware acceptance,
+completed Part 14 with the recurrence, case results, cost/cleanup evidence,
+and marked the series index accordingly. The next chunk is a paired
+resident-input benchmark before selecting further kernel optimizations.

@@ -1,0 +1,58 @@
+{
+  "source_commit": "f3bd663dbcd0c2568b8dbc273669fe8ee8595f8c",
+  "workflow_url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "rmsnorm-reference",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287/job/142500479215",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (asan-ubsan)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287/job/142500479500",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (debug)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287/job/142500479619",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (asan)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287/job/142500479682",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (ubsan)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287/job/142500479687",
+      "conclusion": "success"
+    },
+    {
+      "name": "cuda-compile",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287/job/142500479767",
+      "conclusion": "success"
+    },
+    {
+      "name": "validate (release)",
+      "url": "https://github.com/BIN0806/GPU-Inference/actions/runs/46606491287/job/142500480225",
+      "conclusion": "success"
+    }
+  ],
+  "cuda_compiled_architectures": [
+    86,
+    89
+  ],
+  "cuda_host_checks": "passed",
+  "hardware_checks_passed": false,
+  "local_debug_ctest_checks": 97,
+  "linux_asan_ubsan_checks": 98,
+  "storage_attention_runner_tests": 8,
+  "cuda_job_log_sha256": "3f390dcaff5da465b63713bc6e8f15e8aa7ead9d8ef58ca5f7761f2bffd79baa",
+  "online_compiler_resources": {
+    "registers_per_thread": 34,
+    "static_shared_bytes": 128,
+    "spill_stores_bytes": 0,
+    "spill_loads_bytes": 0
+  }
+}

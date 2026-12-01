@@ -130,8 +130,13 @@ not establish device correctness. Executed evidence belongs in the
 At `a1d4f56`, local Debug passed 95 checks and all seven Linux CI jobs passed.
 The CUDA targets compiled for sm_86 and sm_89 and ran linked host-only checks.
 The initial test-driver initializer compile error and correction are preserved
-in the engineering log. Device cases and Compute Sanitizer checks remain
-pending. [CI record](validation/0013-linux-ci.json).
+in the engineering log. That CI run contains no device execution. [CI record](validation/0013-linux-ci.json).
+
+On December 1, source `f3bd663` passed the 18 smoke and 162 full reference
+cases on L4 after storage passed its own gates. All three sanitizer modes,
+physical arena preservation, and lifecycle checks passed. The online matrix
+also compared both reference paths across its 168 D=32 cases.
+[First hardware evidence](validation/0014-modal-l4.json).
 
 ## Limits and next experiment
 
@@ -143,8 +148,8 @@ and separately report complete host-to-result work.
 The [D=32 online-softmax variant](ONLINE_ATTENTION.md) retains this reference.
 FP16/BF16, GQA, multiple page sizes, asynchronous
 retirement, PyTorch SDPA comparisons, and real model integration are future
-work. Validate this reference on hardware before treating it as the baseline
-for an optimized implementation. [Design decision](decisions/0013-attention-reference.md).
+work. Retain this validated reference as the baseline for subsequent
+optimized implementations. [Design decision](decisions/0013-attention-reference.md).
 
 ## Source map
 

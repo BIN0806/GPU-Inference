@@ -159,3 +159,25 @@ The requested one-core, 4-GiB, 720-second function allocation is approximately
 $0.18 before image build/load overhead, resource use above requests, credits,
 and taxes. This is an estimate, not a dollar cap. No persistent volume is used.
 Record actual execution, metering, and cleanup after the session.
+
+## Combined online-attention receipt — 2026-12-01
+
+One invocation on one L4 completed storage, reference attention, and online
+attention validation. Modal reported about 525.49 seconds in the capacity
+queue and 25.09 seconds of function execution including build/checks. The
+app is stopped and the app-specific container list is empty. The job used
+only ephemeral scratch; its report is saved locally.
+
+The itemized app report lists L4 $0.00646010, CPU $0.00056937, and memory
+$0.00026676, totaling **$0.00729623 gross app usage**. The December workspace
+snapshot changed from $0.00 to $0.01 metered; credits offset the reported
+metered amount, leaving **$0.00 billed** in that snapshot. Its separate
+`ephemeral_apps` breakdown was $0.01426844. Keep those provider views distinct:
+this receipt does not reconcile their differing aggregation/precision or
+attribute the difference to a specific charge. Do not add the itemized app
+cost to the workspace total. Final settlement remains a provider accounting
+matter; the saved raw reports preserve each observed value.
+
+No other GPU call was launched for this chunk, and no active container or
+persistent volume remains from it. Raw billing and cleanup receipts are in
+the local provider artifacts. [Validation evidence](validation/0014-modal-l4.json).

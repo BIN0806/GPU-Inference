@@ -107,6 +107,32 @@ and rechecks source/binary hashes. Eight CPU runner tests include malformed
 reports and failures that must prevent later GPU stages. Synthetic report
 fixtures provide runner evidence only.
 
+## Executed validation — December 1, 2026
+
+Source `f3bd663` passed 97 local Debug checks and all seven Linux jobs,
+including 98 combined ASan/UBSan checks and both CUDA compilation targets.
+The online kernel compiled with 34 registers/thread, 128 bytes static shared
+memory, and no spills. [Compiler evidence](validation/0014-linux-ci.json).
+
+One L4 session passed the dependency gates and then the online matrix:
+
+| Component | Smoke cases | Full cases | Device sanitizers |
+|---|---:|---:|---|
+| Storage | 2 | 6 | memcheck, racecheck, synccheck passed |
+| Three-stage reference | 18 | 162 | All three passed |
+| Online D=32 | 32 | 168 | All three passed |
+
+All lifecycle and unchanged-arena checks passed. The online full matrix's
+maximum absolute output error was 2.68276e-5 and maximum LSE error was
+2.47841e-5. Every coordinate satisfied the declared absolute-plus-relative
+threshold. These maxima summarize this specific matrix, not arbitrary input
+accuracy. [Hardware summary](validation/0014-modal-l4.json) ·
+[All full-case records](validation/0014-native-cases.jsonl).
+
+The app stopped with zero active containers after its single call. Its
+25.09-second execution includes native compilation and validation. It is
+not an attention latency measurement. [Infrastructure receipt](BUDGET.md).
+
 ## Experimental question and limits
 
 The hypothesis is that removing two launches and intermediate score/probability

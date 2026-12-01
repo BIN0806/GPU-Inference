@@ -18,7 +18,7 @@ investigate memory utilization, bandwidth, and decode latency.
 | GPU K/V storage | FP32 arenas, allocator-derived page tables, blocking append and gather, shared full prefixes, and serialized page reuse. |
 | Synthetic CPU workloads | Reproducible request replay and benchmarks for allocation behavior, page utilization, and host-side latency. |
 | Residual + RMSNorm | CPU numerical references, a two-kernel CUDA control, and a fused CUDA implementation with a paired benchmark. Both implementations return the rounded residual and normalized output. |
-| Attention reference | Independent FP64 CPU oracle and three-stage FP32 CUDA paths for contiguous and paged K/V. An opt-in [D=32 fused decoder](docs/ONLINE_ATTENTION.md) uses online softmax. Device validation is pending. |
+| Attention reference | Independent FP64 CPU oracle and three-stage FP32 CUDA paths for contiguous and paged K/V. An opt-in [D=32 fused decoder](docs/ONLINE_ATTENTION.md) uses online softmax. Correctness and device sanitizer checks pass on L4. |
 | Development tooling | CMake builds, unit and model tests, host sanitizer checks, Linux CI, and GPU environment preflight scripts. The native validation runner can execute on Modal. |
 
 ## What is not implemented yet

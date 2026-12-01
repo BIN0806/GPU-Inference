@@ -132,5 +132,10 @@ At source `fc12040`, local Debug passed 89 CTest checks. All seven Linux
 jobs passed, including Debug/Release, three sanitizer configurations, the
 existing Python reference, and CUDA compilation plus host-only checks.
 The new native target compiled for sm_86 and sm_89 with the pinned CUDA
-12.8.1 redistributables. GPU case execution and device sanitizer results
-remain pending. [CI evidence](validation/0012-linux-ci.json).
+12.8.1 redistributables. That run contains no GPU execution. [CI evidence](validation/0012-linux-ci.json).
+
+On December 1, source `f3bd663` passed the 2 smoke and 6 full storage
+scenarios on L4, plus memcheck, racecheck, and synccheck. This was the first
+stage of the combined reference/online attention session. Complete physical
+and logical comparisons, exhaustion, sharing, and reuse all passed.
+[Hardware evidence](validation/0014-modal-l4.json).
