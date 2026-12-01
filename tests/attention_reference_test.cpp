@@ -62,4 +62,29 @@ TEST(AttentionReference, RejectsEmptyContextBadShapesAndValues) {
     EXPECT_THROW(kvlab::attention_reference({1}, {{1}, {bad}}, 1, 1), std::invalid_argument);
   }
 }
+TEST(AttentionReference, MovingMaximumRequiresBothRescalingFactors) {
+  // Two complete 16-token tiles. The later tile has higher scores and different V.
+  kvlab::KvValues kv{std::vector<float>(32 * 32, 0), std::vector<float>(32 * 32, 2)};
+  for (std::size_t i = 16 * 32; i < kv.keys.size(); ++i) {
+    kv.keys[i] = 0.25F;
+    kv.values[i] = -1.0F;
+  }
+  const auto out = kvlab::attention_reference(std::vector<float>(32, 1), kv, 1, 32);
+  const double maximum = std::sqrt(32.0) / 4;
+  const double alpha = std::exp(-maximum);
+  const double expected = (2 * alpha - 1) / (alpha + 1);
+  for (auto value : out.values) EXPECT_NEAR(value, expected, 1e-12);
+  EXPECT_NEAR(out.logsumexp[0], maximum + std::log(16 * (alpha + 1)), 1e-12);
+  EXPECT_GT(std::abs(1 / (alpha + 1) - expected), 0.1); // Missing numerator rescale.
+  EXPECT_GT(std::abs((2 * alpha - 1) / 2 - expected), 0.1); // Missing denominator rescale.
+}
+
+TEST(AttentionReference, OnlineVariantRejectsUnsupportedDimensions) {
+  EXPECT_NO_THROW(kvlab::validate_attention_online_shape(4096, 32, 32));
+  for (auto dim : {1, 31, 33, 128})
+    EXPECT_THROW(kvlab::validate_attention_online_shape(17, 1, dim), std::invalid_argument);
+  EXPECT_THROW(kvlab::validate_attention_online_shape(0, 1, 32), std::invalid_argument);
+  EXPECT_THROW(kvlab::validate_attention_online_shape(4097, 1, 32), std::invalid_argument);
+  EXPECT_THROW(kvlab::validate_attention_online_shape(17, 33, 32), std::invalid_argument);
+}
 }  // namespace

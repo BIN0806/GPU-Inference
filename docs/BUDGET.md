@@ -148,3 +148,14 @@ function timeout is not a hard dollar cap. The adapter has zero retries,
 one maximum container, a 600-second runner deadline, and no persistent volume.
 Authorization has been requested for this concrete session. Record actual
 metering and stopped-container evidence only if it is executed.
+
+## Combined online-attention session preparation — 2026-12-01
+
+The request to complete the next chunk includes the pending storage and
+attention hardware checks. Prepare one L4 call validating storage, reference,
+and online attention in order. Rechecked [Modal pricing](https://modal.com/pricing):
+L4 $0.000222/s, CPU $0.0000131/core/s, and memory $0.00000222/GiB/s.
+The requested one-core, 4-GiB, 720-second function allocation is approximately
+$0.18 before image build/load overhead, resource use above requests, credits,
+and taxes. This is an estimate, not a dollar cap. No persistent volume is used.
+Record actual execution, metering, and cleanup after the session.

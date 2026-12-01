@@ -121,10 +121,11 @@ jobs:
           artifacts/cuda-host/build/rmsnorm_cuda_check --host-only fused
       - name: Compile and check KV storage and attention host paths for both architectures
         run: |
-          python3 scripts/check_kv_cache_cuda.py --host-only --cuda-arch 86 --cuda-compiler /tmp/kvlab-cuda/bin/nvcc --output artifacts/kv-host --max-seconds 300 --attention
+          python3 scripts/check_kv_cache_cuda.py --host-only --cuda-arch 86 --cuda-compiler /tmp/kvlab-cuda/bin/nvcc --output artifacts/kv-host --max-seconds 300 --online
           cmake --build build/cuda-89 --target kv_cache_cuda_check attention_cuda_check --parallel 2
           ./build/cuda-89/kv_cache_cuda_check --host-only
           ./build/cuda-89/attention_cuda_check --host-only
+          ./build/cuda-89/attention_cuda_check --host-only online
       - name: Preserve KV host diagnostics
         if: always()
         run: |

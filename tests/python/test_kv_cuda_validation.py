@@ -24,18 +24,21 @@ def rows(mode):
     return data + [dict(status="passed", device_execution=True, cases=len(shapes))]
 
 
-def attention_rows(mode):
-    data = [dict(runner.HOST, component="attention")]
+def attention_rows(mode, online=False):
+    component = "attention_online" if online else "attention"
+    data = [dict(runner.HOST, component=component)]
     if mode == "host-only":
         return data
-    for tokens, heads, dim, pattern in sorted(runner.attention_cases(mode)):
+    for tokens, heads, dim, pattern in sorted(runner.attention_cases(mode, online)):
         data.append(dict(tokens=tokens, heads=heads, head_dim=dim, pattern=pattern,
                          contiguous_max_abs_error=0., paged_max_abs_error=0.,
                          contiguous_max_lse_error=0., paged_max_lse_error=0.,
                          storage_unchanged=True))
+        if online:
+            data[-1].update(online_max_abs_error=0., online_max_lse_error=0.)
     data.append(dict(lifecycle="passed", recovered_pages=12))
-    data.append(dict(status="passed", component="attention", device_execution=True,
-                     cases=len(runner.attention_cases(mode))))
+    data.append(dict(status="passed", component=component, device_execution=True,
+                     cases=len(runner.attention_cases(mode, online))))
     return data
 
 
@@ -83,7 +86,8 @@ class KvEvidence(unittest.TestCase):
             bad[1][field] = value
             self.assertFalse(runner.attention_passed(record(bad), "smoke"))
 
-    def exercise(self, directory, mode, fail=None, attention=False):
+    def exercise(self, directory, mode, fail=None, attention=False, online=False):
+        attention = attention or online
         output = Path(directory) / "evidence"
         def fake(command, limit):
             values = list(map(str, command))
@@ -103,12 +107,14 @@ class KvEvidence(unittest.TestCase):
             for selected in ("host-only", "smoke", "full"):
                 if "--" + selected in values:
                     if any(Path(v).name == "attention_cuda_check" for v in values):
-                        data = attention_rows(selected)
-                        return record(data[-1:] if fail == "attention_full" and selected == "full" else data)
+                        is_online = "online" in values
+                        data = attention_rows(selected, is_online)
+                        fail_name = "online_full" if is_online else "attention_full"
+                        return record(data[-1:] if fail == fail_name and selected == "full" else data)
                     return record(rows(selected))
             return record([])
         with mock.patch.object(runner, "run_command", side_effect=fake), redirect_stdout(io.StringIO()):
-            code = runner.main(["--output", str(output), mode, "--cuda-arch", "89"] + (["--attention"] if attention else []))
+            code = runner.main(["--output", str(output), mode, "--cuda-arch", "89"] + (["--online"] if online else ["--attention"] if attention else []))
         return code, json.loads((output / "validation.json").read_text())
 
     def test_host_only_and_device_runs_have_distinct_evidence(self):
@@ -134,6 +140,45 @@ class KvEvidence(unittest.TestCase):
                     self.assertTrue(report["checks"]["attention_binary_unchanged"])
                     self.assertTrue(report["checks"]["attention_synccheck"])
                     self.assertTrue(report["hardware_checks_passed"])
+
+    def test_online_evidence_requires_rescaling_cases_and_own_metrics(self):
+        self.assertEqual(len(runner.attention_cases("smoke", True)), 32)
+        self.assertEqual(len(runner.attention_cases("full", True)), 168)
+        for mode in ("host-only", "smoke", "full"):
+            self.assertTrue(runner.attention_passed(record(attention_rows(mode, True)), mode, True))
+        data = attention_rows("full", True)
+        for bad in (attention_rows("full"), data[:-1], data[:2] + data[1:],
+                    [r for r in data if r.get("pattern") != "rescale"]):
+            self.assertFalse(runner.attention_passed(record(bad), "full", True))
+        for field, value in (("online_max_abs_error", True), ("online_max_lse_error", -1),
+                             ("head_dim", 31), ("online_max_abs_error", float("nan"))):
+            bad = attention_rows("full", True)
+            bad[1][field] = value
+            self.assertFalse(runner.attention_passed(record(bad), "full", True))
+        bad = attention_rows("full", True)
+        del bad[1]["online_max_abs_error"]
+        self.assertFalse(runner.attention_passed(record(bad), "full", True))
+
+    def test_online_gate_requires_storage_and_reference_success(self):
+        for fail in (None, "memcheck", "attention_full", "online_full"):
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as directory:
+                code, report = self.exercise(directory, "--run-gpu", fail, online=True)
+                self.assertEqual(code == 0, fail is None)
+                self.assertEqual(report["component"], "kv_cache_attention_online")
+                if fail in ("memcheck", "attention_full"):
+                    self.assertNotIn("online_host", report["commands"])
+                elif fail == "online_full":
+                    self.assertEqual(report["status"], "failed_online_full")
+                    self.assertFalse(report["hardware_checks_passed"])
+                else:
+                    self.assertTrue(report["checks"]["online_binary_unchanged"])
+                    self.assertTrue(report["checks"]["online_synccheck"])
+                    self.assertTrue(report["hardware_checks_passed"])
+        with tempfile.TemporaryDirectory() as directory:
+            code, report = self.exercise(directory, "--host-only", online=True)
+            self.assertEqual(code, 0)
+            self.assertIn("online_host", report["checks"])
+            self.assertFalse(report["hardware_checks_passed"])
 
     def test_failed_build_or_sanitizer_stops_before_full_suite(self):
         for gate in ("configure", "memcheck", "racecheck", "synccheck"):

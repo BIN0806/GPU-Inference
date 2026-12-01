@@ -9,6 +9,8 @@ namespace kvlab {
 // Inputs are finite and |value| <= 16. Every committed token is visible.
 std::size_t validate_attention_shape(std::size_t tokens, std::size_t heads,
                                      std::size_t head_dim);
+// Same bounds, restricted to D=32 for the first online-softmax kernel.
+void validate_attention_online_shape(std::size_t tokens, std::size_t heads, std::size_t head_dim);
 void validate_attention_query(const std::vector<float>& query, std::size_t tokens,
                               std::size_t heads, std::size_t head_dim);
 // Validates all host Q/K/V values and returns the context length.

@@ -24,18 +24,21 @@ lengths use consecutive calls. The native matrix checks output and LSE, page
 and reduction boundaries, shared prefixes, and generation-changing reuse.
 [Attention contract](../ATTENTION.md).
 
-The next hardware step is one bounded combined storage-and-attention session.
-It completes all storage gates before any attention device work. Local CPU
-and compiler evidence must remain distinct from device correctness. The prior
-GPU approval covered the completed normalization run; a new call needs its
-own bounded spending approval.
+## Online-softmax implementation and next gate
 
-Once this reference passes on hardware, the next implementation increment can
-add a fused online-softmax decoder for one fixed dimension and preserve this
-reference. Validate running-max rescaling before attempting a timing sweep.
-Then add resident-input timing, followed by event retirement and workload
-replay. If hardware fails, minimize the failing reference case first.
-The RMSNorm width-4096 regression remains a separate optional investigation.
+Chunk 14 adds an explicit D=32 fused decoder using 16-token tiles. It retains
+the reference, completion rules, and numerical bounds. The combined hardware
+runner validates storage first, then the reference, then the online variant.
+This session closes the pending dependency checks before establishing the
+candidate as a trusted baseline. [Online contract](../ONLINE_ATTENTION.md).
+
+Once the combined gate passes, the next implementation chunk is a paired
+resident-input attention benchmark. Separate kernel execution from host
+allocation, metadata/query upload, output copies, and completion. Alternate
+sample order and retain negative results. Only then use evidence to choose
+between changing the work mapping, expanding dimensions, or adding event
+retirement and workload replay. The RMSNorm width-4096 regression remains
+a separate optional investigation.
 [Attention roadmap](../../ROADMAP.md#phase-3--paged-attention-decoding).
 
 ## Milestones and evidence

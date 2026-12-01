@@ -1055,3 +1055,38 @@ page translation, owner destruction order, exception drains, and report
 completeness. Device execution and sanitizer behavior remain unverified for
 storage and attention. One combined L4 session has been requested, with the
 current estimate in [the budget ledger](BUDGET.md). No new GPU call occurred.
+
+## Entry 0020 — 2026-12-01 — Stream attention through a fixed-width fused kernel
+
+Added an opt-in D=32 FP32 online-softmax path while retaining the three-stage
+reference. One warp per head loads contiguous channels and traverses 16-token
+tiles. The maximum, denominator, and unnormalized output survive tile changes;
+both accumulated sums receive the same rescaling factor. Shared score/weight
+buffers have explicit publication and reuse barriers. [Decision](decisions/0014-online-attention.md).
+
+The common wrapper preserves the cache stream, device, table, host-buffer
+lifetimes, synchronous completion, and CUDA failure poisoning. The candidate
+rejects unsupported dimensions before enqueue. Its launch never touches the
+reference's full-context score/probability arrays, although those allocations
+remain available for the retained baseline. No memory-capacity gain is claimed.
+
+The two-tile CPU witness proves that omitting either rescaling factor causes
+an error above 0.1. The native moving-maximum pattern extends across five
+tiles and a partial tail. The new mode declares 32 smoke and 168 full cases,
+checks both references and the candidate against FP64, preserves physical
+arenas, and exercises prefix sharing, private-tail reuse, mixed lengths,
+rejection, and recovery. [Contract](ONLINE_ATTENTION.md).
+
+Extended the bounded runner to validate storage, reference attention, then
+online attention. Added explicit report identity and online error fields,
+complete-matrix parsing, and fail-before-candidate regression cases. Local
+Debug passed 97 CTest checks; all eight storage/attention runner tests passed
+and the Modal CLI loaded the adapter. CUDA compilation and hardware evidence
+remain pending at this implementation commit. There is no measured speedup.
+
+The user's request to complete and implement the next chunk includes closing
+the prepared dependency checks. Plan one combined L4 invocation after CI,
+with the existing 600-second runner/720-second function limits and zero
+application-error retries. Hardware acceptance remains mandatory before
+using either attention path as a trusted performance baseline. Keep the
+local article and evidence separate from the public repository.

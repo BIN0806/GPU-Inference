@@ -140,7 +140,8 @@ reuse resident K/V. Timing those wrappers directly would conflate transport
 with computation. A later benchmark must measure equivalent resident inputs
 and separately report complete host-to-result work.
 
-FP16/BF16, GQA, online softmax fusion, multiple page sizes, asynchronous
+The [D=32 online-softmax variant](ONLINE_ATTENTION.md) retains this reference.
+FP16/BF16, GQA, multiple page sizes, asynchronous
 retirement, PyTorch SDPA comparisons, and real model integration are future
 work. Validate this reference on hardware before treating it as the baseline
 for an optimized implementation. [Design decision](decisions/0013-attention-reference.md).

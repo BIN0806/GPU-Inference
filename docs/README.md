@@ -12,6 +12,7 @@ from implemented behavior and measured results.
 | [Dependencies](DEPENDENCIES.md) | Compiler/build requirements, pinned dependencies, offline setup, and optional Python environments. |
 | [Development guide](development/README.md) | Source-code map, allocator ownership rules, examples, and the implementation sequence. |
 | [Next steps after L4 validation](development/NEXT_STEPS.md) | GPU KV storage and append, milestone checks, and portfolio scope. |
+| [Fused online attention](ONLINE_ATTENTION.md) | Fixed-width tiled recurrence, correctness witnesses, and combined validation. |
 | [Attention reference](ATTENTION.md) | Math, supported inputs, serialized ownership, contiguous/paged paths, and combined validation. |
 | [GPU KV storage](KV_CACHE.md) | Layout, append publication, sharing, failure semantics, and native validation. |
 | [Residual + RMSNorm](RMSNORM.md) | Supported inputs, rounding semantics, reference setup, and numerical correctness results. |

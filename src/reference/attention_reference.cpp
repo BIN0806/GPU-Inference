@@ -21,6 +21,11 @@ std::size_t validate_attention_shape(std::size_t tokens, std::size_t heads,
   return heads * head_dim;  // The checked limits also bound every scratch allocation.
 }
 
+void validate_attention_online_shape(std::size_t tokens, std::size_t heads, std::size_t head_dim) {
+  validate_attention_shape(tokens, heads, head_dim);
+  if (head_dim != 32) throw std::invalid_argument("Online attention requires head_dim=32");
+}
+
 void validate_attention_query(const std::vector<float>& query, std::size_t tokens,
                               std::size_t heads, std::size_t head_dim) {
   if (query.size() != validate_attention_shape(tokens, heads, head_dim))

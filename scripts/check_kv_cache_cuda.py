@@ -20,6 +20,7 @@ SOURCES = (
     "include/kvlab/attention_reference.hpp", "include/kvlab/gpu_attention.hpp",
     "src/reference/attention_reference.cpp", "src/kernels/attention_reference.cu",
     "tests/cuda/attention_cuda_check.cu",
+    "src/kernels/attention_online.cu", "src/kernels/attention_online.cuh",
     "scripts/check_kv_cache_cuda.py", "scripts/check_rmsnorm_cuda.py", "scripts/gpu_preflight.py",
 )
 
@@ -54,7 +55,14 @@ def checker_passed(record, mode):
         return False
 
 
-def attention_cases(mode):
+def attention_cases(mode, online=False):
+    if online:
+        shapes = [(s, 1, 32) for s in (1, 4, 5, 16, 17, 33, 65)] + [(17, 3, 32)]
+        if mode == "full":
+            shapes = [(s, h, 32) for h in (1, 3, 32)
+                      for s in (1, 3, 4, 5, 9, 15, 16, 17, 31, 32, 33, 65, 129, 4096)]
+        return {(s, h, d, p) for s, h, d in shapes for p in ("varying", "equal", "sharp", "rescale")}
+
     shapes = [(s, 1, 3) for s in (1, 3, 4, 5, 9)] + [(5, 2, 33)]
     if mode == "full":
         shapes = [(s, h, d) for h, d in ((1, 1), (1, 3), (2, 33), (3, 129), (1, 256), (32, 3))
@@ -62,18 +70,19 @@ def attention_cases(mode):
     return {(s, h, d, p) for s, h, d in shapes for p in ("varying", "equal", "sharp")}
 
 
-def attention_passed(record, mode):
+def attention_passed(record, mode, online=False):
+    component = "attention_online" if online else "attention"
     if not exited_ok(record):
         return False
     try:
         lines = [json.loads(line, object_pairs_hook=unique_object, parse_constant=reject_constant)
                  for line in record["stdout"].splitlines()]
-        if not lines or lines[0] != dict(HOST, component="attention") or lines[0]["device_execution"] is not False:
+        if not lines or lines[0] != dict(HOST, component=component) or lines[0]["device_execution"] is not False:
             return False
         if mode == "host-only":
             return len(lines) == 1
-        expected = attention_cases(mode)
-        if (lines[-1] != dict(status="passed", component="attention", device_execution=True, cases=len(expected))
+        expected = attention_cases(mode, online)
+        if (lines[-1] != dict(status="passed", component=component, device_execution=True, cases=len(expected))
                 or lines[-1]["device_execution"] is not True
                 or type(lines[-1]["cases"]) is not int
                 or lines[-2] != dict(lifecycle="passed", recovered_pages=12)
@@ -85,8 +94,11 @@ def attention_passed(record, mode):
             key = (row["tokens"], row["heads"], row["head_dim"], row["pattern"])
             if key not in expected or row["storage_unchanged"] is not True:
                 return False
-            for field in ("contiguous_max_abs_error", "paged_max_abs_error",
-                          "contiguous_max_lse_error", "paged_max_lse_error"):
+            fields = ["contiguous_max_abs_error", "paged_max_abs_error",
+                      "contiguous_max_lse_error", "paged_max_lse_error"]
+            if online:
+                fields += ["online_max_abs_error", "online_max_lse_error"]
+            for field in fields:
                 value = row[field]
                 if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
                     return False
@@ -103,6 +115,7 @@ def main(argv=None):
     mode.add_argument("--host-only", action="store_true")
     mode.add_argument("--run-gpu", action="store_true")
     parser.add_argument("--attention", action="store_true", help="validate attention after the storage gates")
+    parser.add_argument("--online", action="store_true", help="validate online D=32 after storage and reference gates")
     parser.add_argument("--cuda-arch", required=True)
     parser.add_argument("--cuda-compiler", type=Path)
     parser.add_argument("--max-seconds", type=int, default=600)
@@ -113,13 +126,15 @@ def main(argv=None):
         parser.error("numeric CUDA architecture and deadline between 1 and 1800 seconds required")
     if args.cuda_compiler and not args.cuda_compiler.is_absolute():
         parser.error("--cuda-compiler must be absolute")
+    if args.online:
+        args.attention = True
     root = Path(__file__).resolve().parents[1]
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     build = output / "build"
     target = output / "validation.json"
     deadline = time.monotonic() + args.max_seconds
-    report = dict(schema_version=1, component="kv_cache_attention" if args.attention else "kv_cache", hardware_checks_passed=False,
+    report = dict(schema_version=1, component="kv_cache_attention_online" if args.online else "kv_cache_attention" if args.attention else "kv_cache", hardware_checks_passed=False,
                   mode="gpu" if args.run_gpu else "host-only", status="running",
                   started_utc=datetime.now(timezone.utc).isoformat(), cuda_arch=args.cuda_arch,
                   max_seconds=args.max_seconds, commands={}, checks={},
@@ -168,34 +183,37 @@ def main(argv=None):
         if args.cuda_compiler:
             configure.append("-DCMAKE_CUDA_COMPILER=" + str(args.cuda_compiler))
         require("configure", exited_ok(run("configure", configure, 120)))
-        components = [("", "kv_cache_cuda_check", checker_passed)]
+        components = [("", "kv_cache_cuda_check", checker_passed, [])]
         if args.attention:
-            components.append(("attention_", "attention_cuda_check", attention_passed))
-        targets = [name for _, name, _ in components]
+            components.append(("attention_", "attention_cuda_check", attention_passed, []))
+        if args.online:
+            components.append(("online_", "attention_cuda_check",
+                               lambda record, mode: attention_passed(record, mode, online=True), ["online"]))
+        targets = list(dict.fromkeys(name for _, name, _, _ in components))
         require("build", exited_ok(run("build", ["cmake", "--build", build, "--target",
                                                *targets, "--parallel", "2"], 180)))
         if args.run_gpu:
             run("gpu_inventory", ["nvidia-smi", "--query-gpu=name,driver_version,memory.total,compute_cap",
                                   "--format=csv,noheader"])
             run("sanitizer_version", ["compute-sanitizer", "--version"])
-        for prefix, target_name, passed in components:
+        for prefix, target_name, passed, suffix in components:
             binary = build / target_name
             report[prefix + "binary_sha256"] = sha256(binary)
-            require(prefix + "host", passed(run(prefix + "host", [binary, "--host-only"]), "host-only"))
+            require(prefix + "host", passed(run(prefix + "host", [binary, "--host-only", *suffix]), "host-only"))
             if args.run_gpu:
-                require(prefix + "smoke", passed(run(prefix + "smoke", [binary, "--smoke"], 60), "smoke"))
+                require(prefix + "smoke", passed(run(prefix + "smoke", [binary, "--smoke", *suffix], 60), "smoke"))
                 for tool in ("memcheck", "racecheck", "synccheck"):
                     name = prefix + tool
                     log = output / (name + ".log")
                     record = run(name, ["compute-sanitizer", "--tool", tool, "--error-exitcode", "99",
                                        "--print-level", "info", "--log-file", str(log).replace("%", "%%"),
-                                       binary, "--smoke"], 120)
+                                       binary, "--smoke", *suffix], 120)
                     text = log.read_text() if log.is_file() else ""
                     record["sanitizer_log"] = text
                     require(name, passed(record, "smoke") and sanitizer_clean(text, tool))
-                require(prefix + "full", passed(run(prefix + "full", [binary, "--full"], 120), "full"))
+                require(prefix + "full", passed(run(prefix + "full", [binary, "--full", *suffix], 120), "full"))
         require("sources_unchanged", report["source_sha256"] == {n: sha256(root / n) for n in SOURCES})
-        for prefix, target_name, _ in components:
+        for prefix, target_name, _, _ in components:
             require(prefix + "binary_unchanged", report[prefix + "binary_sha256"] == sha256(build / target_name))
         report["hardware_checks_passed"] = args.run_gpu
         report["status"] = "hardware_verified" if args.run_gpu else "host_verified"

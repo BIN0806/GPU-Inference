@@ -1,4 +1,5 @@
 #include "kvlab/gpu_attention.hpp"
+#include "attention_online.cuh"
 
 #include <math_constants.h>
 #include <cmath>
@@ -114,18 +115,23 @@ void GpuAttention::cleanup() noexcept {
 }
 GpuAttention::~GpuAttention() noexcept { cleanup(); }
 
-void GpuAttention::execute(std::size_t tokens, bool paged, AttentionOutput& output) {
+void GpuAttention::execute(std::size_t tokens, bool paged, AttentionOutput& output, bool online) {
   const auto& l = cache_.layout_;
   DeviceAttention a{query_, paged ? cache_.keys_ : cache_.transfer_keys_,
                     paged ? cache_.values_ : cache_.transfer_values_, paged ? cache_.table_ : nullptr,
                     scores_, probabilities_, output_, logsumexp_,
                     tokens, l.heads(), l.head_dim(), l.page_tokens()};
-  attention_scores<<<grid(l.heads() * tokens), kThreads, 0, cache_.stream_>>>(a);
-  cache_.check(cudaGetLastError());
-  attention_softmax<<<static_cast<unsigned>(l.heads()), kThreads, 0, cache_.stream_>>>(a);
-  cache_.check(cudaGetLastError());
-  attention_values<<<grid(l.token_elements()), kThreads, 0, cache_.stream_>>>(a);
-  cache_.check(cudaGetLastError());
+  if (online) {
+    cache_.check(detail::launch_attention_online(query_, cache_.keys_, cache_.values_, cache_.table_,
+        output_, logsumexp_, tokens, l.heads(), l.page_tokens(), cache_.stream_));
+  } else {
+    attention_scores<<<grid(l.heads() * tokens), kThreads, 0, cache_.stream_>>>(a);
+    cache_.check(cudaGetLastError());
+    attention_softmax<<<static_cast<unsigned>(l.heads()), kThreads, 0, cache_.stream_>>>(a);
+    cache_.check(cudaGetLastError());
+    attention_values<<<grid(l.token_elements()), kThreads, 0, cache_.stream_>>>(a);
+    cache_.check(cudaGetLastError());
+  }
   cache_.check(cudaMemcpyAsync(output.values.data(), output_, output.values.size() * sizeof(float),
                                cudaMemcpyDeviceToHost, cache_.stream_));
   cache_.check(cudaMemcpyAsync(output.logsumexp.data(), logsumexp_, l.heads() * sizeof(float),
@@ -135,11 +141,22 @@ void GpuAttention::execute(std::size_t tokens, bool paged, AttentionOutput& outp
 
 AttentionOutput GpuAttention::decode_paged(const RequestState& request,
                                           const std::vector<float>& query) {
+  return decode_paged_impl(request, query, false);
+}
+
+AttentionOutput GpuAttention::decode_paged_online(const RequestState& request,
+                                                 const std::vector<float>& query) {
+  return decode_paged_impl(request, query, true);
+}
+
+AttentionOutput GpuAttention::decode_paged_impl(const RequestState& request,
+                                               const std::vector<float>& query, bool online) {
   cache_.ensure_device();
   const auto& l = cache_.layout_;
   if (!request.belongs_to(cache_.pool_) || request.length() > cache_.max_tokens_)
     throw std::invalid_argument("Paged attention requires a bounded request from this cache");
   validate_attention_query(query, request.length(), l.heads(), l.head_dim());
+  if (online) validate_attention_online_shape(request.length(), l.heads(), l.head_dim());
   const auto table = kv_page_table(request, cache_.pool_);
   AttentionOutput output{std::vector<float>(query.size()), std::vector<float>(l.heads())};
   try {
@@ -147,7 +164,7 @@ AttentionOutput GpuAttention::decode_paged(const RequestState& request,
                                  cudaMemcpyHostToDevice, cache_.stream_));
     cache_.check(cudaMemcpyAsync(query_, query.data(), query.size() * sizeof(float),
                                  cudaMemcpyHostToDevice, cache_.stream_));
-    execute(request.length(), true, output);
+    execute(request.length(), true, output, online);
   } catch (...) {
     cudaStreamSynchronize(cache_.stream_);
     throw;
